@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none';" />
+  <title>KasaPass v2 — Güvenli Şifre Oluşturucu</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #07070b;
+      color: #f4f4f5;
+      padding: 20px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    body::before, body::after {
+      content: "";
+      position: fixed;
+      width: 360px;
+      height: 360px;
+      border-radius: 50%;
+      filter: blur(115px);
+      z-index: 0;
+      opacity: 0.32;
+      pointer-events: none;
+    }
+    body::before { background: #4f46e5; top: -90px; left: -70px; }
+    body::after { background: #0891b2; bottom: -90px; right: -70px; }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 460px;
+      background: rgba(17, 18, 26, 0.82);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 36px; height: 36px; border-radius: 11px;
+      background: linear-gradient(135deg, #4f46e5, #06b6d4);
+      display: grid; place-items: center; font-weight: 700; font-size: 1rem;
+    }
+    .brand h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.3px; }
+    .brand small { display: block; font-size: 0.72rem; color: #94a3b8; }
+    .badge {
+      font-size: 0.7rem; padding: 4px 10px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14); color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3); font-weight: 600;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: rgba(0, 0, 0, 0.38);
+      padding: 4px;
+      border-radius: 14px;
+      margin-bottom: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      gap: 2px;
+    }
+    .tab {
+      border: none; background: transparent; color: #a1a1aa;
+      padding: 8px 4px; border-radius: 10px; font-size: 0.76rem;
+      font-weight: 600; cursor: pointer; transition: 0.2s;
+    }
+    .tab.active { background: rgba(255, 255, 255, 0.14); color: #ffffff; }
+
+    .display {
+      background: rgba(0, 0, 0, 0.48);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 10px;
+    }
+    #password {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: #22d3ee;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.15rem;
+      font-weight: 700;
+      outline: none;
+      letter-spacing: 0.4px;
+      margin-bottom: 12px;
+      word-break: break-all;
+    }
+    .display.masked #password {
+      -webkit-text-security: disc;
+      text-security: disc;
+    }
+    .display-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .meta { font-size: 0.74rem; color: #a1a1aa; }
+    .meta strong { color: #e4e4e7; }
+    .action-btns { display: flex; gap: 6px; }
+    .mini-btn {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f4f4f5;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .mini-btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .mini-btn.copied { background: #10b981; border-color: #10b981; color: #052e16; }
+
+    .meter {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .meter span { height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); transition: 0.25s; }
+
+    .control { margin-bottom: 13px; }
+    .control-top { display: flex; justify-content: space-between; font-size: 0.84rem; color: #d4d4d8; margin-bottom: 6px; }
+    input[type="range"] { width: 100%; accent-color: #6366f1; cursor: pointer; }
+
+    .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .field {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 8px 10px;
+      color: #f4f4f5;
+      font-size: 0.84rem;
+      outline: none;
+      width: 100%;
+    }
+    .field:focus { border-color: #6366f1; }
+
+    .pills { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 16px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 11px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.78rem; cursor: pointer; user-select: none;
+    }
+    .pill input { display: none; }
+    .pill.on { background: rgba(99, 102, 241, 0.22); border-color: #6366f1; color: #fff; }
+
+    .gen-btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #4f46e5, #06b6d4);
+      color: #ffffff;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .gen-btn:active { transform: scale(0.98); }
+
+    .security-bar {
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: #a1a1aa;
+    }
+    .security-bar select {
+      background: rgba(0, 0, 0, 0.4);
+      color: #e4e4e7;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 0.74rem;
+    }
+
+    .notice {
+      margin-top: 10px;
+      font-size: 0.74rem;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      padding: 8px 10px;
+      border-radius: 10px;
+    }
+
+    .history {
+      margin-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 12px;
+    }
+    .history-title {
+      font-size: 0.73rem; color: #71717a; text-transform: uppercase;
+      letter-spacing: 0.7px; margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .link-btn {
+      background: none; border: none; color: #94a3b8; font-size: 0.73rem;
+      cursor: pointer; text-decoration: underline;
+    }
+    .history-list { display: flex; flex-direction: column; gap: 6px; }
+    .history-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 7px 10px; border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem; color: #d4d4d8;
+      cursor: pointer;
+    }
+    .history-item:hover { background: rgba(255, 255, 255, 0.1); color: #22d3ee; }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="brand">
+        <div class="logo">K</div>
+        <div>
+          <h1>KasaPass v2</h1>
+          <small>CSP korumalı · Ağ isteği yok</small>
+        </div>
+      </div>
+      <span class="badge">CSPRNG</span>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-mode="random">Rastgele</button>
+      <button class="tab" data-mode="phrase">Kelime</button>
+      <button class="tab" data-mode="pin">PIN</button>
+      <button class="tab" data-mode="site">Site Bazlı</button>
+    </div>
+
+    <div class="display masked" id="displayBox">
+      <input type="text" id="password" readonly autocomplete="off" spellcheck="false" />
+      <div class="display-actions">
+        <div class="meta">Entropi: <strong id="entropyLabel">0 bit</strong> · <strong id="crackLabel">-</strong></div>
+        <div class="action-btns">
+          <button class="mini-btn" id="maskBtn">Göster</button>
+          <button class="mini-btn" id="copyBtn">Kopyala</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="meter" id="meter"><span></span><span></span><span></span><span></span></div>
+
+    <div id="randomPanel">
+      <div class="control">
+        <div class="control-top"><span>Uzunluk</span><strong id="lenVal">20</strong></div>
+        <input type="range" id="lenRange" min="10" max="64" value="20" />
+      </div>
+      <div class="pills">
+        <label class="pill on"><input type="checkbox" id="optUpper" checked /> ABC</label>
+        <label class="pill on"><input type="checkbox" id="optLower" checked /> abc</label>
+        <label class="pill on"><input type="checkbox" id="optNum" checked /> 123</label>
+        <label class="pill on"><input type="checkbox" id="optSym" checked /> !@#</label>
+        <label class="pill"><input type="checkbox" id="optClean" /> Karışanları gizle</label>
+      </div>
+    </div>
+
+    <div id="phrasePanel" class="hidden">
+      <div class="control">
+        <div class="control-top"><span>Kelime Sayısı</span><strong id="wordVal">4</strong></div>
+        <input type="range" id="wordRange" min="3" max="8" value="4" />
+      </div>
+      <div class="pills">
+        <label class="pill on"><input type="checkbox" id="pNum" checked /> Rakam ekle</label>
+        <label class="pill on"><input type="checkbox" id="pSym" checked /> Sembol ekle</label>
+      </div>
+    </div>
+
+    <div id="pinPanel" class="hidden">
+      <div class="control">
+        <div class="control-top"><span>PIN Hanesi</span><strong id="pinVal">8</strong></div>
+        <input type="range" id="pinRange" min="6" max="12" value="8" />
+      </div>
+    </div>
+
+    <div id="sitePanel" class="hidden">
+      <div class="input-row">
+        <input type="text" class="field" id="siteDomain" placeholder="ör. bankam.com" />
+        <input type="password" class="field" id="masterSecret" placeholder="Anahtar kelime" autocomplete="off" />
+      </div>
+      <div class="control">
+        <div class="control-top"><span>Çıktı Uzunluğu</span><strong id="siteLenVal">18</strong></div>
+        <input type="range" id="siteLenRange" min="12" max="32" value="18" />
+      </div>
+    </div>
+
+    <button class="gen-btn" id="genBtn">Güvenli Şifre Üret</button>
+
+    <div class="security-bar">
+      <label for="clearSec">Pano oto-temizle:</label>
+      <select id="clearSec">
+        <option value="15">15 saniye</option>
+        <option value="30" selected>30 saniye</option>
+        <option value="60">60 saniye</option>
+        <option value="0">Kapalı</option>
+      </select>
+    </div>
+
+    <div class="notice hidden" id="envNotice"></div>
+
+    <div class="history">
+      <div class="history-title">
+        <span>Oturum Geçmişi (RAM)</span>
+        <div>
+          <button class="link-btn" id="toggleHistoryBtn">Gizle</button>
+          <button class="link-btn" id="clearHistoryBtn">Temizle</button>
+        </div>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </div>
+
+  <script>
+    const words = [
+      "Marti","Deniz","Kuzey","Ruzgar","Kaya","Bulut","Cinar","Gunes",
+      "Yildiz","Toprak","Golge","Firtina","Nehir","Zirve","Liman","Sahil",
+      "Kartal","Pusula","Fener","Mavi","Kirmizi","Gumus","Demir","Buzul",
+      "Atlas","Kivilcim","Dalga","Vadi","Orman","Sira","Gokkusagi","Yolcu",
+      "Ada","Ufuk","Poyraz","Lodos","Sarp","Kalkan","Kilit","Mühür"
+    ];
+
+    let mode = "random";
+    let history = [];
+    let historyHidden = false;
+    let clipboardTimer = null;
+    const $ = (id) => document.getElementById(id);
+
+    // Modulo bias olmadan üniform rastgele tam sayı
+    function uniformInt(max) {
+      if (max <= 0) return 0;
+      const maxUint = 0x100000000;
+      const limit = maxUint - (maxUint % max);
+      const buf = new Uint32Array(1);
+      let val = 0;
+      do {
+        crypto.getRandomValues(buf);
+        val = buf[0];
+      } while (val >= limit);
+      return val % max;
+    }
+
+    function shuffleInPlace(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = uniformInt(i + 1);
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function getRandomGroups() {
+      let upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+      let lower = "abcdefghijklmnopqrstuvwxyz";
+      let nums = "0123456789";
+      let syms = "!@#$%^&*()-_=+[]{}?";
+
+      if ($("optClean").checked) {
+        upper = upper.replace(/[OI]/g, "");
+        lower = lower.replace(/[lo]/g, "");
+        nums = nums.replace(/[01]/g, "");
+      }
+
+      const groups = [];
+      if ($("optUpper").checked && upper) groups.push(upper);
+      if ($("optLower").checked && lower) groups.push(lower);
+      if ($("optNum").checked && nums) groups.push(nums);
+      if ($("optSym").checked && syms) groups.push(syms);
+      if (!groups.length) groups.push(lower + nums);
+      return groups;
+    }
+
+    function makeRandomPassword() {
+      const groups = getRandomGroups();
+      const pool = groups.join("");
+      const len = Number($("lenRange").value);
+      const chars = [];
+
+      // Seçili her sınıftan en az 1 karakter garanti et
+      for (const g of groups) {
+        if (chars.length < len) chars.push(g[uniformInt(g.length)]);
+      }
+      while (chars.length < len) {
+        chars.push(pool[uniformInt(pool.length)]);
+      }
+      return shuffleInPlace(chars).join("");
+    }
+
+    function makePhrase() {
+      const n = Number($("wordRange").value);
+      const picked = [];
+      for (let i = 0; i < n; i++) picked.push(words[uniformInt(words.length)]);
+      let out = picked.join("-");
+      if ($("pNum").checked) out += "-" + (100 + uniformInt(899));
+      if ($("pSym").checked) out += ["!","@","#","$","*","?"][uniformInt(6)];
+      return out;
+    }
+
+    function makePin() {
+      const n = Number($("pinRange").value);
+      let out = "";
+      for (let i = 0; i < n; i++) out += uniformInt(10);
+      return out;
+    }
+
+    async function makeSitePassword() {
+      const domain = ($("siteDomain").value || "default").trim().toLowerCase();
+      const secret = $("masterSecret").value;
+      const len = Number($("siteLenRange").value);
+
+      if (!secret) {
+        return "Anahtar-kelime-girin!";
+      }
+      if (!window.crypto?.subtle) {
+        return "HTTPS-gerekli";
+      }
+
+      const enc = new TextEncoder();
+      const keyMaterial = await crypto.subtle.importKey(
+        "raw", enc.encode(secret), "PBKDF2", false, ["deriveBits"]
+      );
+      const bits = await crypto.subtle.deriveBits(
+        { name: "PBKDF2", salt: enc.encode("KasaPass:v2:" + domain), iterations: 250000, hash: "SHA-256" },
+        keyMaterial,
+        256
+      );
+      const bytes = new Uint8Array(bits);
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*";
+      let out = "";
+      for (let i = 0; i < len; i++) {
+        out += alphabet[bytes[i % bytes.length] % alphabet.length];
+      }
+      return out;
+    }
+
+    function estimateEntropyBits(pw) {
+      if (mode === "pin") {
+        return Math.round(pw.length * Math.log2(10));
+      }
+      if (mode === "phrase") {
+        const count = Number($("wordRange").value);
+        let bits = count * Math.log2(words.length);
+        if ($("pNum").checked) bits += Math.log2(900);
+        if ($("pSym").checked) bits += Math.log2(6);
+        return Math.round(bits);
+      }
+      const poolSize = getRandomGroups().join("").length || 62;
+      return Math.round(pw.length * Math.log2(poolSize));
+    }
+
+    function formatCrackTime(bits) {
+      // 10^11 tahmin/sn varsayımı (yaklaşık)
+      const seconds = Math.pow(2, bits - 1) / 1e11;
+      if (seconds < 1) return "Saniyeler";
+      if (seconds < 3600) return "Dakikalar";
+      if (seconds < 86400) return "Saatler";
+      if (seconds < 31536000) return "Günler";
+      if (seconds < 31536000 * 1000) return "Yıllar";
+      return "Yüzyıllar+";
+    }
+
+    function updateMetrics(pw) {
+      const bits = estimateEntropyBits(pw);
+      const crack = formatCrackTime(bits);
+      const level = bits < 50 ? 1 : bits < 75 ? 2 : bits < 105 ? 3 : 4;
+      const colors = ["#ef4444", "#f59e0b", "#06b6d4", "#10b981"];
+
+      $("entropyLabel").textContent = bits + " bit";
+      $("crackLabel").textContent = crack;
+
+      $("meter").querySelectorAll("span").forEach((b, i) => {
+        b.style.background = i < level ? colors[level - 1] : "rgba(255,255,255,0.1)";
+      });
+    }
+
+    function renderHistory() {
+      const list = $("historyList");
+      list.innerHTML = "";
+      if (historyHidden) return;
+
+      history.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "history-item";
+        div.textContent = item;
+        div.onclick = () => copySecret(item, null);
+        list.appendChild(div);
+      });
+    }
+
+    async function copySecret(text, btn) {
+      if (!navigator.clipboard?.writeText) return;
+      await navigator.clipboard.writeText(text);
+      if (btn) {
+        const prev = btn.textContent;
+        btn.textContent = "Kopyalandı";
+        btn.classList.add("copied");
+        setTimeout(() => { btn.textContent = prev; btn.classList.remove("copied"); }, 1200);
+      }
+
+      const sec = Number($("clearSec").value);
+      if (sec > 0) {
+        clearTimeout(clipboardTimer);
+        clipboardTimer = setTimeout(async () => {
+          try {
+            const current = await navigator.clipboard.readText();
+            if (current === text) await navigator.clipboard.writeText("");
+          } catch (_) {}
+        }, sec * 1000);
+      }
+    }
+
+    async function generate() {
+      let pw = "";
+      if (mode === "random") pw = makeRandomPassword();
+      else if (mode === "phrase") pw = makePhrase();
+      else if (mode === "pin") pw = makePin();
+      else pw = await makeSitePassword();
+
+      $("password").value = pw;
+      updateMetrics(pw);
+
+      if (mode !== "site" && history[0] !== pw) {
+        history.unshift(pw);
+        if (history.length > 5) history.pop();
+        renderHistory();
+      }
+    }
+
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.onclick = () => {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        mode = tab.dataset.mode;
+
+        $("randomPanel").classList.toggle("hidden", mode !== "random");
+        $("phrasePanel").classList.toggle("hidden", mode !== "phrase");
+        $("pinPanel").classList.toggle("hidden", mode !== "pin");
+        $("sitePanel").classList.toggle("hidden", mode !== "site");
+        generate();
+      };
+    });
+
+    document.querySelectorAll(".pill input").forEach(inp => {
+      inp.onchange = () => {
+        inp.parentElement.classList.toggle("on", inp.checked);
+        generate();
+      };
+    });
+
+    $("maskBtn").onclick = () => {
+      const box = $("displayBox");
+      const masked = box.classList.toggle("masked");
+      $("maskBtn").textContent = masked ? "Göster" : "Gizle";
+    };
+
+    $("toggleHistoryBtn").onclick = () => {
+      historyHidden = !historyHidden;
+      $("toggleHistoryBtn").textContent = historyHidden ? "Göster" : "Gizle";
+      renderHistory();
+    };
+
+    $("clearHistoryBtn").onclick = () => {
+      history = [];
+      renderHistory();
+    };
+
+    $("lenRange").oninput = (e) => { $("lenVal").textContent = e.target.value; generate(); };
+    $("wordRange").oninput = (e) => { $("wordVal").textContent = e.target.value; generate(); };
+    $("pinRange").oninput = (e) => { $("pinVal").textContent = e.target.value; generate(); };
+    $("siteLenRange").oninput = (e) => { $("siteLenVal").textContent = e.target.value; generate(); };
+    $("siteDomain").oninput = generate;
+    $("masterSecret").oninput = generate;
+    $("genBtn").onclick = generate;
+    $("copyBtn").onclick = () => copySecret($("password").value, $("copyBtn"));
+
+    if (!window.isSecureContext) {
+      $("envNotice").classList.remove("hidden");
+      $("envNotice").textContent = "Not: Tarayıcıda HTTPS veya localhost üzerinden açıldığında pano ve Web Crypto özellikleri tam çalışır.";
+    }
+
+    generate();
+  </script>
+</body>
+</html>
